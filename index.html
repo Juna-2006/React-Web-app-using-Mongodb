@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Database</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f2f2f2;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h1 { text-align: center; }
+
+        input, select, button {
+            padding: 10px;
+            margin: 5px;
+        }
+
+        button { cursor: pointer; }
+
+        table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th { background: #eee; }
+
+        .section {
+            margin-top: 30px;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+
+        .delete {
+            background: #c62828;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+function App() {
+    const [students, setStudents] = React.useState([]);
+    const [departments, setDepartments] = React.useState([]);
+
+    const [studentId, setStudentId] = React.useState("");
+    const [name, setName] = React.useState("");
+    const [age, setAge] = React.useState("");
+    const [course, setCourse] = React.useState("");
+    const [departmentId, setDepartmentId] = React.useState("");
+    const [editId, setEditId] = React.useState(null);
+
+    const [newDeptId, setNewDeptId] = React.useState("");
+    const [newDeptName, setNewDeptName] = React.useState("");
+
+    function loadStudents() {
+        fetch("http://localhost:3000/api/students")
+            .then(res => res.json())
+            .then(setStudents)
+            .catch(() => alert("Could not load students"));
+    }
+
+    function loadDepartments() {
+        fetch("http://localhost:3000/api/departments")
+            .then(res => res.json())
+            .then(setDepartments)
+            .catch(() => alert("Could not load departments"));
+    }
+
+    React.useEffect(() => {
+        loadStudents();
+        loadDepartments();
+    }, []);
+
+    function clearForm() {
+        setStudentId("");
+        setName("");
+        setAge("");
+        setCourse("");
+        setDepartmentId("");
+        setEditId(null);
+    }
+
+    function saveStudent() {
+        if (!studentId || !name || !age || !course || !departmentId) {
+            alert("Please fill all fields");
+            return;
+        }
+
+        const student = {
+            student_id: studentId,
+            name,
+            age,
+            course,
+            department_id: departmentId
+        };
+
+        fetch(
+            "http://localhost:3000/api/students" +
+            (editId ? "/" + editId : ""),
+            {
+                method: editId ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(student)
+            }
+        )
+        .then(async res => {
+            const result = await res.json();
+
+            if (!res.ok) {
+                alert(result.error || "Operation failed");
+                return;
+            }
+
+            clearForm();
+            loadStudents();
+        })
+        .catch(() => alert("Could not connect to server"));
+    }
+
+    function editStudent(student) {
+        setStudentId(student.student_id);
+        setName(student.name);
+        setAge(student.age);
+        setCourse(student.course);
+        setDepartmentId(student.department_id || "");
+        setEditId(student._id);
+    }
+
+    function deleteStudent(id) {
+        if (!confirm("Delete this student?")) return;
+
+        fetch("http://localhost:3000/api/students/" + id, {
+            method: "DELETE"
+        })
+        .then(async res => {
+            const result = await res.json();
+            if (!res.ok) {
+                alert(result.error || "Could not delete student");
+                return;
+            }
+            loadStudents();
+        });
+    }
+
+    function addDepartment() {
+        if (!newDeptId || !newDeptName) {
+            alert("Fill department details");
+            return;
+        }
+
+        fetch("http://localhost:3000/api/departments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                department_id: newDeptId,
+                department_name: newDeptName
+            })
+        })
+        .then(async res => {
+            const result = await res.json();
+
+            if (!res.ok) {
+                alert(result.error || "Could not add department");
+                return;
+            }
+
+            setNewDeptId("");
+            setNewDeptName("");
+            loadDepartments();
+        })
+        .catch(() => alert("Could not connect to server"));
+    }
+
+    function deleteDepartment(id, departmentId) {
+        if (!confirm(
+            "Delete department " + departmentId +
+            "? Students in this department will remain, but their department ID will be removed."
+        )) return;
+
+        fetch("http://localhost:3000/api/departments/" + id, {
+            method: "DELETE"
+        })
+        .then(async res => {
+            const result = await res.json();
+
+            if (!res.ok) {
+                alert(result.error || "Could not delete department");
+                return;
+            }
+
+            if (departmentId === departmentId) {
+                if (departmentId === departmentId) {
+                    setDepartmentId(current =>
+                        current === departmentId ? "" : current
+                    );
+                }
+            }
+
+            if (editId) {
+                clearForm();
+            }
+
+            loadStudents();
+            loadDepartments();
+        })
+        .catch(() => alert("Could not connect to server"));
+    }
+
+    return (
+        <div className="container">
+            <h1>Student Database</h1>
+
+            <h2>{editId ? "Update Student" : "Add Student"}</h2>
+
+            <input
+                placeholder="Student ID"
+                value={studentId}
+                onChange={e => setStudentId(e.target.value)}
+            />
+
+            <input
+                placeholder="Name"
+                value={name}
+                onChange={e => setName(e.target.value)}
+            />
+
+            <input
+                type="number"
+                placeholder="Age"
+                value={age}
+                onChange={e => setAge(e.target.value)}
+            />
+
+            <input
+                placeholder="Course"
+                value={course}
+                onChange={e => setCourse(e.target.value)}
+            />
+
+            <select
+                value={departmentId}
+                onChange={e => setDepartmentId(e.target.value)}
+            >
+                <option value="">Select Department</option>
+                {departments.map(dept => (
+                    <option
+                        key={dept.department_id}
+                        value={dept.department_id}
+                    >
+                        {dept.department_id} - {dept.department_name}
+                    </option>
+                ))}
+            </select>
+
+            <button onClick={saveStudent}>
+                {editId ? "Update Student" : "Add Student"}
+            </button>
+
+            {editId && <button onClick={clearForm}>Cancel</button>}
+
+            <h2>Students</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Age</th>
+                        <th>Course</th>
+                        <th>Department ID (FK)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {students.map(student => (
+                        <tr key={student._id}>
+                            <td>{student.student_id}</td>
+                            <td>{student.name}</td>
+                            <td>{student.age}</td>
+                            <td>{student.course}</td>
+                            <td>{student.department_id || "Unassigned"}</td>
+                            <td>
+                                <button onClick={() => editStudent(student)}>
+                                    Edit
+                                </button>
+                                <button
+                                    className="delete"
+                                    onClick={() => deleteStudent(student._id)}
+                                >
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+
+            <div className="section">
+                <h2>Add Department</h2>
+
+                <input
+                    placeholder="Department ID"
+                    value={newDeptId}
+                    onChange={e => setNewDeptId(e.target.value)}
+                />
+
+                <input
+                    placeholder="Department Name"
+                    value={newDeptName}
+                    onChange={e => setNewDeptName(e.target.value)}
+                />
+
+                <button onClick={addDepartment}>Add Department</button>
+
+                <h2>Departments</h2>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Department ID</th>
+                            <th>Department Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {departments.map(dept => (
+                            <tr key={dept._id}>
+                                <td>{dept.department_id}</td>
+                                <td>{dept.department_name}</td>
+                                <td>
+                                    <button
+                                        className="delete"
+                                        onClick={() => deleteDepartment(
+                                            dept._id,
+                                            dept.department_id
+                                        )}
+                                    >
+                                        Delete Department
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
